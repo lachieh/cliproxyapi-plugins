@@ -1,0 +1,11 @@
+{
+  "id": "openinference",
+  "name": "OpenInference",
+  "description": "Records every request and response passing through CLIProxyAPI as OpenInference spans, exported over OTLP to Arize Phoenix or any OpenTelemetry collector.",
+  "author": "Lachlan Heywood",
+  "repository": "https://github.com/lachieh/cliproxyapi-plugins",
+  "logo": "https://raw.githubusercontent.com/lachieh/cliproxyapi-plugins/main/plugins/openinference/assets/icon.svg",
+  "homepage": "https://github.com/Arize-ai/openinference",
+  "license": "MIT",
+  "tags": ["telemetry", "observability", "opentelemetry", "tracing"]
+}

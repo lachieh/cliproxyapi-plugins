@@ -112,9 +112,9 @@ func TestNonStreamExchange(t *testing.T) {
 
 func TestCompleteSkips(t *testing.T) {
 	cases := map[string]func(r *Recorder) Completion{
-		"failed request": func(r *Recorder) Completion {
-			r.ObserveResponse(ResponseIntercept{RequestID: "r", OriginalRequest: []byte(`{}`), Body: []byte(`{}`)}, t0)
-			return Completion{RequestID: "r", Outcome: "failed"}
+		"count_tokens response": func(r *Recorder) Completion {
+			r.ObserveResponse(ResponseIntercept{Kind: "count_tokens", RequestID: "r", OriginalRequest: []byte(`{}`), Body: []byte(`{}`)}, t0)
+			return Completion{RequestID: "r", Outcome: "succeeded"}
 		},
 		"unknown request": func(r *Recorder) Completion {
 			return Completion{RequestID: "r", Outcome: "succeeded"}
@@ -140,6 +140,32 @@ func TestCompleteSkips(t *testing.T) {
 				t.Error("request not released")
 			}
 		})
+	}
+}
+
+func TestFailedRequests(t *testing.T) {
+	r := NewRecorder()
+	// A request that failed before any response: only routing is known.
+	r.ObserveRoute(RequestIntercept{RequestID: "r1", Model: "claude-x"}, t0)
+	r.ObserveRoute(RequestIntercept{RequestID: "r1", ToFormat: "claude", Model: "claude-x-upstream"}, t0)
+	x, ok := r.Complete(Completion{
+		RequestID: "r1", SourceFormat: "claude", RequestedModel: "claude-x", Stream: true, Outcome: "failed",
+		StatusCode: 529, Error: "overloaded", Metadata: Metadata{CallerScope: "scope"},
+	})
+	if !ok || !x.Failed() || x.UpstreamFormat != "claude" || x.UpstreamModel != "claude-x-upstream" ||
+		x.Error != "overloaded" || x.StatusCode != 529 || x.CallerScope != "scope" || !x.Stream || x.SourceFormat != "claude" {
+		t.Errorf("exchange = %+v ok=%v", x, ok)
+	}
+
+	// A stream that failed partway keeps its request and partial output.
+	r.ObserveStreamChunk(StreamChunk{RequestID: "r2", SourceFormat: "openai", ChunkIndex: -1, OriginalRequest: []byte(`{"q":1}`)}, t0)
+	r.ObserveStreamChunk(StreamChunk{RequestID: "r2", ChunkIndex: 0, Body: []byte(`{"n":0}`)}, t0)
+	x, ok = r.Complete(Completion{RequestID: "r2", Outcome: "failed", StatusCode: 502})
+	if !ok || string(x.Request) != `{"q":1}` || string(x.Response) != "data: {\"n\":0}\n\n" || !x.Failed() {
+		t.Errorf("exchange = %+v ok=%v", x, ok)
+	}
+	if r.Len() != 0 {
+		t.Error("requests not released")
 	}
 }
 
