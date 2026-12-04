@@ -2,7 +2,7 @@
 // store installs it: the library alone at the archive root, plus a
 // sha256sum-style line for the release's checksums.txt.
 //
-//	go run ./scripts/package -library dist/tapes.so -archive tapes_0.1.0_linux_amd64.zip
+//	go run ./scripts/package -library dist/openinference.so -archive openinference_0.1.0_linux_amd64.zip
 package main
 
 import (
