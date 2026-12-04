@@ -1,0 +1,8 @@
+{"model":"claude-sonnet-4-5","max_tokens":32000,"stream":true,"temperature":1,"thinking":{"type":"enabled","budget_tokens":10000},"metadata":{"user_id":"{\"device_id\":\"d1\",\"session_id\":\"cc-sess\"}"},
+"system":[{"type":"text","text":"You are Claude Code."},{"type":"text","text":"Primary working directory: /Users/me/proj","cache_control":{"type":"ephemeral"}}],
+"messages":[
+ {"role":"user","content":[{"type":"text","text":"What is in this screenshot?"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"iVBORw0KGgo="}}]},
+ {"role":"assistant","content":[{"type":"thinking","thinking":"I should read the file.","signature":"sig-1"},{"type":"text","text":"Let me look."},{"type":"tool_use","id":"toolu_01","name":"Read","input":{"file_path":"/Users/me/proj/a.go"}}]},
+ {"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_01","content":"package a"},{"type":"text","text":"Thanks"}]}
+],
+"tools":[{"name":"Read","description":"Reads a file","input_schema":{"type":"object","properties":{"file_path":{"type":"string"}},"required":["file_path"]}}]}

@@ -1,0 +1,10 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Checking the ","thought":true}]},"index":0}],"modelVersion":"gemini-2.5-pro","responseId":"r1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"forecast.","thought":true}]},"index":0}],"modelVersion":"gemini-2.5-pro","responseId":"r1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"It is 18C "}]},"index":0}],"modelVersion":"gemini-2.5-pro","responseId":"r1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"in Paris."}]},"index":0}],"modelVersion":"gemini-2.5-pro","responseId":"r1"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"save","args":{"note":"sunny"}},"thoughtSignature":"CiQC"}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":50,"candidatesTokenCount":20,"totalTokenCount":80,"thoughtsTokenCount":10,"cachedContentTokenCount":32},"modelVersion":"gemini-2.5-pro","responseId":"r1"}
+

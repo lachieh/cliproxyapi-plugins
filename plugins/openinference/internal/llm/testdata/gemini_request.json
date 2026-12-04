@@ -1,0 +1,8 @@
+{"systemInstruction":{"parts":[{"text":"You are Gemini CLI."}]},
+"contents":[
+ {"role":"user","parts":[{"text":"Weather in Paris?"},{"inlineData":{"mimeType":"image/png","data":"AAAA"}}]},
+ {"role":"model","parts":[{"functionCall":{"name":"get_weather","args":{"city":"Paris"}},"thoughtSignature":"CiQB"}]},
+ {"role":"user","parts":[{"functionResponse":{"name":"get_weather","response":{"temp":18}}}]}
+],
+"tools":[{"functionDeclarations":[{"name":"get_weather","description":"Get the weather","parameters":{"type":"OBJECT","properties":{"city":{"type":"STRING"}}}}]},{"googleSearch":{}}],
+"generationConfig":{"temperature":0.7,"thinkingConfig":{"includeThoughts":true}}}
