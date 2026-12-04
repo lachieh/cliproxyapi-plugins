@@ -54,6 +54,63 @@
           }
         ]
       }
+    },
+    {
+      "id": "openinference",
+      "name": "OpenInference",
+      "description": "Records every request and response passing through CLIProxyAPI as OpenInference spans, exported over OTLP to Arize Phoenix or any OpenTelemetry collector.",
+      "author": "Lachlan Heywood",
+      "repository": "https://github.com/lachieh/cliproxyapi-plugins",
+      "logo": "https://raw.githubusercontent.com/lachieh/cliproxyapi-plugins/main/plugins/openinference/assets/icon.svg",
+      "homepage": "https://github.com/Arize-ai/openinference",
+      "license": "MIT",
+      "tags": [
+        "telemetry",
+        "observability",
+        "opentelemetry",
+        "tracing"
+      ],
+      "version": "0.1.0",
+      "install": {
+        "type": "direct",
+        "artifacts": [
+          {
+            "goos": "darwin",
+            "goarch": "amd64",
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.1.0/openinference_0.1.0_darwin_amd64.zip",
+            "sha256": "dc1a56cb796281af048300df6867cb22712db3e415a28454f921030a42e99a0e",
+            "size": 5847470
+          },
+          {
+            "goos": "darwin",
+            "goarch": "arm64",
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.1.0/openinference_0.1.0_darwin_arm64.zip",
+            "sha256": "f42571b4f35e53eb59f3d9e32a74443d2acb438e5e69c5a79d2631b091db06df",
+            "size": 5427150
+          },
+          {
+            "goos": "linux",
+            "goarch": "amd64",
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.1.0/openinference_0.1.0_linux_amd64.zip",
+            "sha256": "659fcd688712a6e792f090c6690d2b3947b45c61ebf31b95ec5386b93cecff64",
+            "size": 6089202
+          },
+          {
+            "goos": "linux",
+            "goarch": "arm64",
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.1.0/openinference_0.1.0_linux_arm64.zip",
+            "sha256": "730efd8e2539e2c1d437fec311fe81e52d57717516193b4bc1c6a1767d823ec1",
+            "size": 5567688
+          },
+          {
+            "goos": "windows",
+            "goarch": "amd64",
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.1.0/openinference_0.1.0_windows_amd64.zip",
+            "sha256": "5bfa264a3ae1f6f01d066c88b3d09cb37f2a451fa7d866b435adcf156f043605",
+            "size": 5881596
+          }
+        ]
+      }
     }
   ]
 }
