@@ -9,8 +9,8 @@ import "bytes"
 //   - OpenAI Responses: SSE text that may split or merge frames arbitrarily;
 //     the handler re-frames it on the way out.
 //
-// appendSSE rebuilds the SSE stream the client received, so tapes can reduce
-// it with the same reducers its own proxy uses.
+// appendSSE rebuilds the SSE stream the client received, so the llm package
+// can reduce it to the final response.
 func appendSSE(stream, chunk []byte) []byte {
 	if len(bytes.TrimSpace(chunk)) == 0 {
 		// Blank separators are dropped; frames are re-terminated as needed below.

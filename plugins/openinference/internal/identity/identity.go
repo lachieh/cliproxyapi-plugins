@@ -1,4 +1,6 @@
-package tapes
+// Package identity works out who sent a proxied request, and in which
+// session and project, from what coding agents already send.
+package identity
 
 import (
 	"crypto/sha256"
@@ -9,37 +11,23 @@ import (
 	"strings"
 )
 
-// harnessFallback is the harness_id for clients that aren't recognized.
-// tapes' own "unknown" is not usable here: over the ingest API, tapes stores
-// such turns without a session and never derives them.
-const harnessFallback = "cliproxyapi"
+// UnknownHarness is the harness for clients that aren't recognized.
+const UnknownHarness = "cliproxyapi"
 
-// Names configures how requests are named in tapes.
-type Names struct {
-	// Keys maps client API key caller scopes to names (see config.CallerScope).
-	Keys map[string]string
-	// FallbackAgent is the agent_name when neither the key nor the tool is known.
-	FallbackAgent string
-}
-
-// identity is what is known about who sent a request, expressed in tapes'
-// own fields.
-type identity struct {
-	// AgentName is tapes' agent_name: "<key name>/<harness>", whichever parts are known.
-	AgentName string
-	// AuthSubject is the name of the client API key the request used.
-	AuthSubject            string
-	HarnessID              string
-	HarnessVersion         string
-	HarnessSessionID       string
-	ParentHarnessSessionID string
+// Identity is what is known about who sent a request.
+type Identity struct {
+	// User is the name of the client API key the request used, if it is named.
+	User           string
+	Harness        string
+	HarnessVersion string
+	SessionID      string
 	// Cwd is the project directory the coding agent is working in.
 	Cwd string
-	// ThreadID marks a subagent's turns within the session.
-	ThreadID string
+	// AgentID marks a Claude Code subagent's turns within the session.
+	AgentID string
 }
 
-// harnesses identifies coding agents by User-Agent, using tapes' harness ids.
+// harnesses identifies coding agents by User-Agent.
 var harnesses = []struct {
 	marker, id string
 }{
@@ -48,6 +36,7 @@ var harnesses = []struct {
 	{"codex", "codex"},
 	{"opencode", "opencode"},
 	{"gemini-cli", "gemini"},
+	{"geminicli", "gemini"},
 }
 
 // jsonPath captures an absolute path inside a JSON string.
@@ -67,51 +56,26 @@ var (
 	}
 )
 
-// identify works out the request's identity from what coding agents already
-// send. Explicit x-tapes-* headers, the same ones tapes' own proxy reads,
-// override anything detected.
-func identify(headers http.Header, request []byte, callerScope string, names Names) identity {
-	id := identity{
-		AuthSubject:      names.Keys[callerScope],
-		ThreadID:         header(headers, "X-Claude-Code-Agent-Id"),
-		HarnessSessionID: sessionID(headers, request),
-		Cwd:              projectDir(request),
+// Identify reads the request's identity. keyNames maps client API key caller
+// scopes to names (see config.CallerScope).
+func Identify(headers http.Header, request []byte, callerScope string, keyNames map[string]string) Identity {
+	id := Identity{
+		User:      keyNames[callerScope],
+		AgentID:   header(headers, "X-Claude-Code-Agent-Id"),
+		SessionID: sessionID(headers, request),
+		Cwd:       projectDir(request),
+		Harness:   UnknownHarness,
 	}
 	ua := strings.ToLower(header(headers, "User-Agent"))
-	id.HarnessID = harnessFallback
 	for _, h := range harnesses {
 		if strings.Contains(ua, h.marker) {
-			id.HarnessID = h.id
+			id.Harness = h.id
 			if m := userAgentVersion.FindStringSubmatch(ua); m != nil {
 				id.HarnessVersion = m[1]
 			}
 			break
 		}
 	}
-
-	override := func(field *string, name string) {
-		if v := header(headers, name); v != "" {
-			*field = v
-		}
-	}
-	override(&id.HarnessID, "X-Tapes-Harness-Id")
-	override(&id.HarnessVersion, "X-Tapes-Harness-Version")
-	override(&id.HarnessSessionID, "X-Tapes-Harness-Session-Id")
-	override(&id.ParentHarnessSessionID, "X-Tapes-Parent-Harness-Session-Id")
-	override(&id.Cwd, "X-Tapes-Cwd")
-
-	var parts []string
-	if id.AuthSubject != "" {
-		parts = append(parts, id.AuthSubject)
-	}
-	if id.HarnessID != harnessFallback {
-		parts = append(parts, id.HarnessID)
-	}
-	id.AgentName = strings.Join(parts, "/")
-	if id.AgentName == "" {
-		id.AgentName = names.FallbackAgent
-	}
-	override(&id.AgentName, "X-Tapes-Agent-Name")
 	return id
 }
 
@@ -161,11 +125,12 @@ func claudeSessionFromUserID(userID string) string {
 // conversation can quote these phrases.
 func projectDir(request []byte) string {
 	var body struct {
-		System       json.RawMessage `json:"system"`
-		Instructions json.RawMessage `json:"instructions"`
+		System            json.RawMessage `json:"system"`
+		Instructions      json.RawMessage `json:"instructions"`
+		SystemInstruction json.RawMessage `json:"systemInstruction"`
 	}
 	_ = json.Unmarshal(request, &body)
-	for _, text := range [][]byte{body.System, body.Instructions, request} {
+	for _, text := range [][]byte{body.System, body.Instructions, body.SystemInstruction, request} {
 		for _, re := range cwdPatterns {
 			if m := re.FindSubmatch(text); m != nil {
 				return strings.TrimSpace(strings.ReplaceAll(string(m[1]), `\\`, `\`))
@@ -176,21 +141,29 @@ func projectDir(request []byte) string {
 }
 
 // conversationFingerprint hashes the system prompt and first message of a
-// Chat Completions, Messages or Responses request. Cache-control markers are
-// removed because clients move them between turns.
+// Chat Completions, Messages, Responses or Gemini request. Cache-control
+// markers are removed because clients move them between turns.
 func conversationFingerprint(request []byte) string {
 	var body struct {
-		System       json.RawMessage   `json:"system"`
-		Instructions json.RawMessage   `json:"instructions"`
-		Messages     []json.RawMessage `json:"messages"`
-		Input        json.RawMessage   `json:"input"`
+		System            json.RawMessage   `json:"system"`
+		Instructions      json.RawMessage   `json:"instructions"`
+		SystemInstruction json.RawMessage   `json:"systemInstruction"`
+		Messages          []json.RawMessage `json:"messages"`
+		Contents          []json.RawMessage `json:"contents"`
+		Input             json.RawMessage   `json:"input"`
 	}
 	if json.Unmarshal(request, &body) != nil {
 		return ""
 	}
 	opening := []any{canonical(body.System), canonical(body.Instructions)}
+	if len(body.SystemInstruction) > 0 {
+		opening = append(opening, canonical(body.SystemInstruction))
+	}
 	if len(body.Messages) > 0 {
 		opening = append(opening, canonical(body.Messages[0]))
+	}
+	if len(body.Contents) > 0 {
+		opening = append(opening, canonical(body.Contents[0]))
 	}
 	var input []json.RawMessage
 	if json.Unmarshal(body.Input, &input) == nil && len(input) > 0 {
