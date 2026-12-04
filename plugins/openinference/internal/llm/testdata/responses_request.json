@@ -1,0 +1,9 @@
+{"model":"gpt-5-codex","instructions":"You are Codex.","stream":true,"store":false,"reasoning":{"effort":"medium","summary":"auto"},"include":["reasoning.encrypted_content"],"prompt_cache_key":"cx-sess",
+"input":[
+ {"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>\n  <cwd>/home/me/proj</cwd>\n</environment_context>"}]},
+ {"type":"message","role":"user","content":[{"type":"input_text","text":"List files"}]},
+ {"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"Run ls."}],"encrypted_content":"gAAA1"},
+ {"type":"function_call","id":"fc_1","call_id":"call_a","name":"shell","arguments":"{\"command\":[\"ls\"]}"},
+ {"type":"function_call_output","call_id":"call_a","output":"a.go\nb.go"}
+],
+"tools":[{"type":"function","name":"shell","description":"Runs a command","parameters":{"type":"object"}},{"type":"web_search"}]}
