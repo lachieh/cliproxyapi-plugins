@@ -7,7 +7,7 @@
 // this sets its version and artifacts from the release's zips and moves the
 // version it replaces into versions.
 //
-//	go run ./scripts/registry -plugin plugins/tapes -version 0.4.0 -tag tapes/v0.4.0 -dist dist
+//	go run ./scripts/registry -plugin plugins/openinference -version 0.1.0 -tag openinference/v0.1.0 -dist dist
 package main
 
 import (

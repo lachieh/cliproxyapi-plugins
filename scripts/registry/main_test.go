@@ -13,7 +13,7 @@ func TestUpdate(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"schema_version":2,"plugins":[{"id":"other","name":"Other","version":"1.0.0","install":{"type":"direct","artifacts":[]}}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	meta := map[string]json.RawMessage{"id": json.RawMessage(`"tapes"`), "name": json.RawMessage(`"tapes"`)}
+	meta := map[string]json.RawMessage{"id": json.RawMessage(`"openinference"`), "name": json.RawMessage(`"openinference"`)}
 	release := func(v string) version {
 		return version{Version: v, Install: install{Type: "direct", Artifacts: []artifact{{GOOS: "linux", GOARCH: "amd64", URL: "https://x/" + v, SHA256: "ab", Size: 1}}}}
 	}
@@ -50,7 +50,7 @@ func TestUpdate(t *testing.T) {
 		{"0.6.0", "0.6.0", []string{"0.5.0", "0.4.0"}},
 	}
 	for _, step := range steps {
-		if err := update(path, meta, "tapes", release(step.release)); err != nil {
+		if err := update(path, meta, "openinference", release(step.release)); err != nil {
 			t.Fatal(err)
 		}
 		current, older := read()
@@ -65,7 +65,7 @@ func TestUpdate(t *testing.T) {
 	}
 
 	for i := 0; i < keepVersions+3; i++ {
-		if err := update(path, meta, "tapes", release("1.0."+string(rune('a'+i)))); err != nil {
+		if err := update(path, meta, "openinference", release("1.0."+string(rune('a'+i)))); err != nil {
 			t.Fatal(err)
 		}
 	}
