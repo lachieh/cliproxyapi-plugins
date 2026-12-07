@@ -4,6 +4,7 @@ package export
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/capture"
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/config"
+	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/delta"
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/identity"
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/llm"
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/span"
@@ -24,7 +26,7 @@ import (
 // Logger receives diagnostics. level is one of debug, info, warn, error.
 type Logger func(level, message string, fields map[string]any)
 
-// Batching. One coding-agent span carries the whole conversation twice (as
+// Batching. A session's first span carries its whole input twice (as
 // input.value and as flattened messages), so a span can be several MiB.
 // Phoenix reads and parses each OTLP request whole, so batches stay small by
 // count; gzip shrinks the repeated text several times over.
@@ -42,6 +44,7 @@ type Pipeline struct {
 	tp       *sdktrace.TracerProvider
 	tracer   trace.Tracer
 	exporter *loggingExporter
+	sessions *delta.Tracker
 
 	mu     sync.RWMutex
 	closed bool
@@ -102,6 +105,7 @@ func New(cfg config.Config, log Logger, getenv func(string) string) (*Pipeline, 
 		tp:       tp,
 		tracer:   tp.Tracer("github.com/lachieh/cliproxyapi-plugins/plugins/openinference"),
 		exporter: exp,
+		sessions: delta.NewTracker(delta.DefaultMaxSessions, delta.DefaultMaxBranches, delta.DefaultIdleTTL),
 		queue:    make(chan capture.Exchange, cfg.QueueSize),
 		done:     make(chan struct{}),
 	}
@@ -136,7 +140,8 @@ func (p *Pipeline) work() {
 func (p *Pipeline) record(x capture.Exchange) {
 	c := llm.Parse(x.SourceFormat, x.Request, x.Response, x.Stream)
 	id := identity.Identify(x.RequestHeaders, x.Request, x.CallerScope, p.keyNames)
-	s := span.Build(x, c, id)
+	d, commit := p.sessions.Diff(sessionKey(x, id), c)
+	s := span.Build(x, c, id, d)
 
 	start, end := x.StartedAt, x.CompletedAt
 	if start.IsZero() {
@@ -155,6 +160,17 @@ func (p *Pipeline) record(x capture.Exchange) {
 	)
 	sp.SetStatus(s.Status, s.StatusMessage)
 	sp.End(trace.WithTimestamp(end))
+	commit(sp.SpanContext().SpanID().String())
+}
+
+// sessionKey names the conversation a call belongs to. A Claude Code
+// subagent shares its parent's session but has its own conversation, and the
+// same session ID under another key or protocol is not the same history.
+func sessionKey(x capture.Exchange, id identity.Identity) string {
+	if id.SessionID == "" {
+		return ""
+	}
+	return strings.Join([]string{x.SourceFormat, id.User, id.SessionID, id.AgentID}, "\x00")
 }
 
 // Close stops accepting exchanges, converts the queued ones and flushes

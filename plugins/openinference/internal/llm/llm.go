@@ -35,39 +35,39 @@ type Call struct {
 // Message is one chat message. A message uses Content when it is a single
 // text, and Contents when it has several items or reasoning.
 type Message struct {
-	Role       string
-	Content    string
-	Contents   []Part
-	ToolCalls  []ToolCall
-	ToolCallID string
-	Name       string
+	Role       string     `json:"role,omitempty"`
+	Content    string     `json:"content,omitempty"`
+	Contents   []Part     `json:"contents,omitempty"`
+	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+	Name       string     `json:"name,omitempty"`
 }
 
 // Part is one message content item. Type is an OpenInference
 // message_content.type: text, image, audio, video, document, reasoning or tool_use.
 type Part struct {
-	Type string
-	Text string
+	Type string `json:"type"`
+	Text string `json:"text,omitempty"`
 	// URL is the image, audio, video or document location. Inline base64
 	// data is not recorded here; it stays in input.value.
-	URL      string
-	MimeType string
+	URL      string `json:"url,omitempty"`
+	MimeType string `json:"mime_type,omitempty"`
 	// Name is a document's file name or title.
-	Name string
+	Name string `json:"name,omitempty"`
 	// ID, Signature, Data and EncryptedContent carry reasoning replay state.
-	ID               string
-	Signature        string
-	Data             string
-	EncryptedContent string
+	ID               string `json:"id,omitempty"`
+	Signature        string `json:"signature,omitempty"`
+	Data             string `json:"data,omitempty"`
+	EncryptedContent string `json:"encrypted_content,omitempty"`
 	// ToolCall is set for tool_use items.
-	ToolCall *ToolCall
+	ToolCall *ToolCall `json:"tool_call,omitempty"`
 }
 
 type ToolCall struct {
-	ID                 string
-	Name               string
-	Arguments          string
-	ReasoningSignature string
+	ID                 string `json:"id,omitempty"`
+	Name               string `json:"name,omitempty"`
+	Arguments          string `json:"arguments,omitempty"`
+	ReasoningSignature string `json:"reasoning_signature,omitempty"`
 }
 
 // Tool is a tool advertised to the model. Schema is the provider-native definition.

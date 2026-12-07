@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/capture"
+	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/delta"
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/identity"
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/llm"
 )
@@ -125,7 +126,7 @@ func everything() (capture.Exchange, llm.Call, identity.Identity) {
 }
 
 func TestAttributeNamesFollowSpec(t *testing.T) {
-	s := Build(everything())
+	s := full(everything())
 	seen := map[string]bool{}
 	for _, kv := range s.Attributes {
 		name := normalize(string(kv.Key))
@@ -151,7 +152,7 @@ func TestAttributeNamesFollowSpec(t *testing.T) {
 
 func TestBuild(t *testing.T) {
 	x, c, id := everything()
-	s := Build(x, c, id)
+	s := full(x, c, id)
 	if s.Name != "anthropic.messages" || s.Status != codes.Ok {
 		t.Errorf("name=%s status=%v", s.Name, s.Status)
 	}
@@ -212,7 +213,7 @@ func TestBuildStatus(t *testing.T) {
 		{capture.Exchange{Outcome: "canceled", StatusCode: 200}, codes.Unset, ""},
 	}
 	for _, tc := range cases {
-		s := Build(tc.x, llm.Call{System: "openai"}, identity.Identity{Harness: "codex"})
+		s := full(tc.x, llm.Call{System: "openai"}, identity.Identity{Harness: "codex"})
 		if s.Status != tc.code || s.StatusMessage != tc.message {
 			t.Errorf("%+v: status %v %q", tc.x, s.Status, s.StatusMessage)
 		}
@@ -226,13 +227,54 @@ func TestBuildStatus(t *testing.T) {
 
 func TestModelNamesOnlyWhenTheyDiffer(t *testing.T) {
 	x := capture.Exchange{RequestedModel: "gpt-5", Outcome: "succeeded"}
-	s := Build(x, llm.Call{ResponseModel: "gpt-5"}, identity.Identity{})
+	s := full(x, llm.Call{ResponseModel: "gpt-5"}, identity.Identity{})
 	for _, kv := range s.Attributes {
 		if kv.Key == "llm.request.model_name" || kv.Key == "llm.response.model_name" {
 			t.Errorf("unexpected %s", kv.Key)
 		}
 		if kv.Key == "llm.model_name" && kv.Value.AsString() != "gpt-5" {
 			t.Errorf("model = %s", kv.Value.AsString())
+		}
+	}
+}
+
+// full builds a span that records the call's whole input.
+func full(x capture.Exchange, c llm.Call, id identity.Identity) Span {
+	return Build(x, c, id, delta.Full(c))
+}
+
+// A span that extends an earlier one records only the delta's messages and
+// tools, from index 0, says where they sit in the full input, and carries
+// them as input.value instead of the request body.
+func TestBuildDelta(t *testing.T) {
+	x, c, id := everything()
+	d := delta.Delta{
+		BaseSpanID: "00f067aa0ba902b7", Offset: 3, Total: 5,
+		SystemOmitted: true, ToolsOmitted: true,
+		Input: []llm.Message{{Role: "user", Content: "new"}},
+	}
+	got := map[string]attribute.Value{}
+	for _, kv := range Build(x, c, id, d).Attributes {
+		got[string(kv.Key)] = kv.Value
+	}
+	want := map[string]attribute.Value{
+		"llm.input_messages.0.message.role":    attribute.StringValue("user"),
+		"llm.input_messages.0.message.content": attribute.StringValue("new"),
+		"input.value":                          attribute.StringValue(`{"input_messages":[{"role":"user","content":"new"}]}`),
+		"cliproxyapi.input.base_span_id":       attribute.StringValue("00f067aa0ba902b7"),
+		"cliproxyapi.input_messages.offset":    attribute.IntValue(3),
+		"cliproxyapi.input_messages.total":     attribute.IntValue(5),
+		"cliproxyapi.input.system_omitted":     attribute.BoolValue(true),
+		"cliproxyapi.input.tools_omitted":      attribute.BoolValue(true),
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %v, want %v", k, got[k].Emit(), v.Emit())
+		}
+	}
+	for k := range got {
+		if regexp.MustCompile(`^llm\.(input_messages\.[1-9]|tools\.)`).MatchString(k) {
+			t.Errorf("%s recorded; the delta has one message and no tools", k)
 		}
 	}
 }
