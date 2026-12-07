@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/capture"
+	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/delta"
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/identity"
 	"github.com/lachieh/cliproxyapi-plugins/plugins/openinference/internal/llm"
 )
@@ -27,8 +28,10 @@ type Span struct {
 }
 
 // Build describes the exchange x, whose protocol-level content is c and
-// whose sender is id.
-func Build(x capture.Exchange, c llm.Call, id identity.Identity) Span {
+// whose sender is id. d is the part of c's input the span records; a span
+// that extends an earlier one records its new messages instead of the
+// request body.
+func Build(x capture.Exchange, c llm.Call, id identity.Identity, d delta.Delta) Span {
 	a := attrs{}
 	a.str("openinference.span.kind", "LLM")
 	a.str("llm.system", c.System)
@@ -44,7 +47,14 @@ func Build(x capture.Exchange, c llm.Call, id identity.Identity) Span {
 	a.str("llm.invocation_parameters", c.InvocationParameters)
 	a.str("llm.finish_reason", c.FinishReason)
 
-	if len(x.Request) > 0 {
+	switch {
+	case d.BaseSpanID != "":
+		raw, _ := json.Marshal(struct {
+			Messages []llm.Message `json:"input_messages"`
+		}{d.Input})
+		a.str("input.value", string(raw))
+		a.str("input.mime_type", "application/json")
+	case len(x.Request) > 0:
 		a.str("input.value", string(x.Request))
 		a.str("input.mime_type", "application/json")
 	}
@@ -53,13 +63,22 @@ func Build(x capture.Exchange, c llm.Call, id identity.Identity) Span {
 		a.str("output.mime_type", "application/json")
 	}
 
-	for i, m := range c.Input {
+	for i, m := range d.Input {
 		a.message("llm.input_messages."+strconv.Itoa(i)+".", m)
+	}
+	if d.BaseSpanID != "" {
+		a.str("cliproxyapi.input.base_span_id", d.BaseSpanID)
+		a.kv = append(a.kv,
+			attribute.Int("cliproxyapi.input_messages.offset", d.Offset),
+			attribute.Int("cliproxyapi.input_messages.total", d.Total),
+			attribute.Bool("cliproxyapi.input.system_omitted", d.SystemOmitted),
+			attribute.Bool("cliproxyapi.input.tools_omitted", d.ToolsOmitted),
+		)
 	}
 	for i, m := range c.Output {
 		a.message("llm.output_messages."+strconv.Itoa(i)+".", m)
 	}
-	for i, t := range c.Tools {
+	for i, t := range d.Tools {
 		p := "llm.tools." + strconv.Itoa(i) + ".tool."
 		a.str(p+"name", t.Name)
 		a.str(p+"description", t.Description)

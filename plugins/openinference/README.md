@@ -4,7 +4,7 @@
 
 A [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) plugin that records every request and response passing through the proxy as an [OpenInference](https://github.com/Arize-ai/openinference) span, and exports the spans over OTLP/HTTP. Every coding agent that uses the proxy then shows up in [Arize Phoenix](https://github.com/Arize-ai/phoenix), or in any OpenTelemetry backend.
 
-Each proxied model call becomes one `LLM` span in its own trace, with the conversation, the tools offered, the reply, token counts, and who sent it. Streams are reduced to the final response. Export runs on a background queue, so a slow or unreachable collector never delays proxied requests, and the plugin never changes traffic.
+Each proxied model call becomes one `LLM` span in its own trace, with the conversation, the tools offered, the reply, token counts, and who sent it. Within a session, a span records only the input that is new since the session's previous call (see [Repeated input](#repeated-input)). Streams are reduced to the final response. Export runs on a background queue, so a slow or unreachable collector never delays proxied requests, and the plugin never changes traffic.
 
 ## Install
 
@@ -69,7 +69,7 @@ Phoenix then receives `Authorization: Bearer <system API key>`. When the same he
 
 ### Batching and size
 
-A coding agent resends its whole conversation on every turn, and a span records it twice (as `input.value` and as the flattened messages), so one span can be several MiB. Phoenix's OTLP/HTTP endpoint has no request-size limit, but it reads and parses each request whole, so the plugin exports at most 8 spans per request, gzip-compressed. Responses over 16 MiB are not recorded. Use the HTTP port (6006), not Phoenix's gRPC port (4317), whose 4 MiB default message limit a long conversation can exceed.
+A session's first span records its whole input twice (as `input.value` and as the flattened messages), so it can be several MiB; later spans in the session record only what changed. Phoenix's OTLP/HTTP endpoint has no request-size limit, but it reads and parses each request whole, so the plugin exports at most 8 spans per request, gzip-compressed. Responses over 16 MiB are not recorded. Use the HTTP port (6006), not Phoenix's gRPC port (4317), whose 4 MiB default message limit a long conversation can exceed.
 
 ## What gets recorded
 
@@ -93,14 +93,17 @@ Each call is recorded in the client's protocol, whichever upstream served it: a 
 | `llm.request.model_name`, `llm.response.model_name` | The requested and the serving model, only when they differ (an alias, or a model pool). |
 | `llm.invocation_parameters` | The request without its messages and tools, as JSON. |
 | `llm.finish_reason` | The stop reason the response gave. |
-| `llm.input_messages.*`, `llm.output_messages.*` | The messages, flattened: `message.role`, `message.content` for a single text, or `message.contents.*` for several items or reasoning, `message.tool_calls.*`, `message.tool_call_id` and `message.name`. Anthropic `tool_result` blocks and Gemini function responses become `tool` messages. Reasoning is a `reasoning` content item with its signature or encrypted content. Inline base64 images and files are recorded by type only; their data stays in `input.value`. |
-| `llm.tools.*` | `tool.name`, `tool.description` and the provider-native `tool.json_schema`. |
+| `llm.input_messages.*`, `llm.output_messages.*` | The messages, flattened. Input messages a span shares with an earlier span of its session are left out (see [Repeated input](#repeated-input)). Each message has `message.role`, `message.content` for a single text, or `message.contents.*` for several items or reasoning, `message.tool_calls.*`, `message.tool_call_id` and `message.name`. Anthropic `tool_result` blocks and Gemini function responses become `tool` messages. Reasoning is a `reasoning` content item with its signature or encrypted content. Inline base64 images and files are recorded by type only; their data is kept only in the `input.value` of spans that record the whole request. |
+| `llm.tools.*` | `tool.name`, `tool.description` and the provider-native `tool.json_schema`. Left out when unchanged from the base span. |
 | `llm.token_count.*` | `prompt`, `completion`, `total`, and where reported `prompt_details.cache_read`, `prompt_details.cache_write`, `prompt_details.audio`, `completion_details.reasoning`, `completion_details.audio`. Anthropic's cache tokens are folded into `prompt`, and Gemini's thinking tokens into `completion`, as OpenInference counts them. |
-| `input.value` | The request body as the client sent it (`application/json`). |
+| `input.value` | The request body as the client sent it (`application/json`). A span with a base span records `{"input_messages": [...]}` instead: its recorded input messages, without inline image or file data. |
 | `output.value` | The response body, or for a stream the reduced final response (`application/json`). |
 | `session.id` | The coding agent's session (see below). |
 | `user.id` | The name of the client API key, from `keys`. |
 | `tag.tags` | The coding tool: `claude`, `codex`, `opencode`, `gemini`, or `cliproxyapi` when unrecognized. |
+| `cliproxyapi.input.base_span_id` | The span this span's input extends. Set only when input was left out. |
+| `cliproxyapi.input_messages.offset`, `cliproxyapi.input_messages.total` | The index, in the call's full input, of the first recorded non-system message, and the full input's length. |
+| `cliproxyapi.input.system_omitted`, `cliproxyapi.input.tools_omitted` | Whether the system prompt or the tools were left out because they equal the base span's. |
 | `metadata` | JSON: `harness`, `harness_version`, `cwd`, `agent_id` (a Claude Code subagent), `request_id`, `http_request_id`, `source_format`, `upstream_format`, `upstream_model`, `stream`, `status_code`, `outcome`. |
 
 The coding tool and its version come from `User-Agent`. The project directory (`cwd`) is read from the prompt, where Claude Code, OpenCode and Codex state it.
@@ -111,6 +114,18 @@ The coding tool and its version come from `User-Agent`. The project directory (`
 2. Codex's `session_id` header or `prompt_cache_key`.
 3. A generic `X-Session-Id` header.
 4. Otherwise, a hash of the conversation's system prompt and first message. The hash stays the same as later turns resend the history, so they land in the same session.
+
+### Repeated input
+
+Coding agents resend the whole conversation on every call, so recording each call's full input stores a session's history once per call. Instead, the plugin keeps hashes (never content) of the input of each session's recent spans, and a span records only:
+
+- the input messages after the longest prefix it shares with an earlier span of the session (its base span),
+- the system prompt (the leading `system` messages), when it differs from the base span's,
+- the tools, when they differ from the base span's.
+
+Spans are matched by `session.id`, the client API key's name, the client protocol, and for a Claude Code subagent its `agent_id`. Each session keeps up to 4 recent conversations, so side requests such as title generation don't reset the main one. Up to 2048 sessions are kept, and a session idle for 6 hours is forgotten. A span with no base records its whole input as before: the first call of a session, a call with no session ID, one after a plugin restart or reconfigure, and one whose conversation shares nothing with the session's recent spans. After compaction or an edit, a span records from the first message that differs.
+
+To rebuild a span's full input, start from its base span's full input (rebuilt the same way), replace its system messages with this span's when `cliproxyapi.input.system_omitted` is false, keep the first `cliproxyapi.input_messages.offset` messages, and append this span's non-system input messages. The tools are the base span's when `cliproxyapi.input.tools_omitted` is true. Overlapping calls of one session can record a few messages twice, but each span leaves out only messages its base span's input holds. If a base span fails to export, the spans built on it can't be rebuilt.
 
 ### Failed requests
 
@@ -139,6 +154,7 @@ The code is in these packages under `plugins/openinference/internal`:
 | `capture` | Assembles the hook calls into complete exchanges. |
 | `llm` | Reads each protocol's requests and responses, and reduces streams. |
 | `identity` | Works out the coding tool, session, project and key name. |
+| `delta` | Reduces each span's input to what is new in its session. |
 | `span` | Builds the span's OpenInference attributes. |
 | `export` | Queues exchanges and exports spans with the OpenTelemetry SDK. |
 | `config` | Parses the plugin config and the `OTEL_*` header variables. |
