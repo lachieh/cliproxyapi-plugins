@@ -70,13 +70,31 @@ func Identify(headers http.Header, request []byte, callerScope string, keyNames 
 	for _, h := range harnesses {
 		if strings.Contains(ua, h.marker) {
 			id.Harness = h.id
-			if m := userAgentVersion.FindStringSubmatch(ua); m != nil {
-				id.HarnessVersion = m[1]
-			}
 			break
 		}
 	}
+	if id.Harness == UnknownHarness && sentByCodex(headers) {
+		id.Harness = "codex"
+	}
+	if id.Harness != UnknownHarness {
+		if m := userAgentVersion.FindStringSubmatch(ua); m != nil {
+			id.HarnessVersion = m[1]
+		}
+	}
 	return id
+}
+
+// sentByCodex reports whether a request carries Codex's own headers. Codex
+// starts its User-Agent with the client's name, so a Codex embedded in another
+// app (an app-server client such as T3 Code) has no "codex" in it; the version
+// after that name is still Codex's.
+func sentByCodex(headers http.Header) bool {
+	for k := range headers {
+		if strings.HasPrefix(strings.ToLower(k), "x-codex-") {
+			return true
+		}
+	}
+	return false
 }
 
 // sessionID returns the session ID a coding agent sent, or else a

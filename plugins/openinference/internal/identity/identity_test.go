@@ -57,6 +57,16 @@ func TestIdentify(t *testing.T) {
 			want:    Identity{Harness: "claude", HarnessVersion: "2.1.0", SessionID: "01a06a06-e830-7da9-a866-98470a94389c"},
 		},
 		{
+			name:    "codex embedded in another app",
+			headers: http.Header{"User-Agent": {"t3code/0.174.0 (Mac OS 26.3.0; arm64) unknown (t3code; 1.0)"}, "X-Codex-Window-Id": {"cx-3:0"}, "Session-Id": {"cx-3"}},
+			want:    Identity{Harness: "codex", HarnessVersion: "0.174.0", SessionID: "cx-3"},
+		},
+		{
+			name:    "unknown tool has no version",
+			headers: http.Header{"User-Agent": {"python-requests/2.32.0"}, "X-Session-Id": {"s-1"}},
+			want:    Identity{Harness: UnknownHarness, SessionID: "s-1"},
+		},
+		{
 			name:    "codex prompt cache key",
 			headers: http.Header{"User-Agent": {"codex_cli_rs/0.50.0"}},
 			body:    `{"prompt_cache_key":"pck-1","input":[]}`,

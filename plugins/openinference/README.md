@@ -106,7 +106,7 @@ Each call is recorded in the client's protocol, whichever upstream served it: a 
 | `cliproxyapi.input.system_omitted`, `cliproxyapi.input.tools_omitted` | Whether the system prompt or the tools were left out because they equal the base span's. |
 | `metadata` | JSON: `harness`, `harness_version`, `cwd`, `agent_id` (a Claude Code subagent), `request_id`, `http_request_id`, `source_format`, `upstream_format`, `upstream_model`, `stream`, `status_code`, `outcome`. |
 
-The coding tool and its version come from `User-Agent`. The project directory (`cwd`) is read from the prompt, where Claude Code, OpenCode and Codex state it.
+The coding tool and its version come from `User-Agent`. Codex names the app it runs in there instead when another app embeds it (T3 Code sends `t3code/<Codex version>`), so a request carrying Codex's `x-codex-*` headers counts as Codex whatever its `User-Agent`. The project directory (`cwd`) is read from the prompt, where Claude Code, OpenCode and Codex state it.
 
 `session.id` comes from the first of these that is available:
 
