@@ -70,48 +70,91 @@
         "opentelemetry",
         "tracing"
       ],
-      "version": "0.2.0",
+      "version": "0.2.1",
       "install": {
         "type": "direct",
         "artifacts": [
           {
             "goos": "darwin",
             "goarch": "amd64",
-            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_darwin_amd64.zip",
-            "sha256": "deb85e1584cb8eaf8eb0c78af3f65a3f0202559d7c28282d9380d3717bc8ceac",
-            "size": 5854995
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.1/openinference_0.2.1_darwin_amd64.zip",
+            "sha256": "89716a886f1beb92d9945aecd0a2ab4b15a36b4cdeebbf0c465efc67e4c55271",
+            "size": 5855229
           },
           {
             "goos": "darwin",
             "goarch": "arm64",
-            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_darwin_arm64.zip",
-            "sha256": "a82d54f8d73be2c41bdcb9e951a2a27689fbec1b91fdb31a7ee09a08c6efea09",
-            "size": 5438848
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.1/openinference_0.2.1_darwin_arm64.zip",
+            "sha256": "10f2237b5e4bfda77692399d851ad2eac6ffb7bf48cac54f2483c4a1b949ce48",
+            "size": 5439092
           },
           {
             "goos": "linux",
             "goarch": "amd64",
-            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_linux_amd64.zip",
-            "sha256": "53217441da564df4f0edc6585900a1bad360e5948105723fd925396bf5197b54",
-            "size": 6098253
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.1/openinference_0.2.1_linux_amd64.zip",
+            "sha256": "3e65c841f743060722802ea626f7900c2e88de0556fda7cf18f0cdb01328f1b8",
+            "size": 6109944
           },
           {
             "goos": "linux",
             "goarch": "arm64",
-            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_linux_arm64.zip",
-            "sha256": "3d8302efc6037aab919e669c808af496800063019d8dc920a95d9f9cc019d74f",
-            "size": 5579465
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.1/openinference_0.2.1_linux_arm64.zip",
+            "sha256": "5ab2a893f50f15d08bffb5030bd1dd081410ec38c37d5c304f770528878d76a9",
+            "size": 5586685
           },
           {
             "goos": "windows",
             "goarch": "amd64",
-            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_windows_amd64.zip",
-            "sha256": "583e319e53a79f90bc3642214bbb8d822927e4c4a022811da64319a62dc0d773",
-            "size": 5888494
+            "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.1/openinference_0.2.1_windows_amd64.zip",
+            "sha256": "6b4ab65cd477de5fbf137be73228ec062fd0518a296996250b035771417d77a6",
+            "size": 5889123
           }
         ]
       },
       "versions": [
+        {
+          "version": "0.2.0",
+          "install": {
+            "type": "direct",
+            "artifacts": [
+              {
+                "goos": "darwin",
+                "goarch": "amd64",
+                "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_darwin_amd64.zip",
+                "sha256": "deb85e1584cb8eaf8eb0c78af3f65a3f0202559d7c28282d9380d3717bc8ceac",
+                "size": 5854995
+              },
+              {
+                "goos": "darwin",
+                "goarch": "arm64",
+                "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_darwin_arm64.zip",
+                "sha256": "a82d54f8d73be2c41bdcb9e951a2a27689fbec1b91fdb31a7ee09a08c6efea09",
+                "size": 5438848
+              },
+              {
+                "goos": "linux",
+                "goarch": "amd64",
+                "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_linux_amd64.zip",
+                "sha256": "53217441da564df4f0edc6585900a1bad360e5948105723fd925396bf5197b54",
+                "size": 6098253
+              },
+              {
+                "goos": "linux",
+                "goarch": "arm64",
+                "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_linux_arm64.zip",
+                "sha256": "3d8302efc6037aab919e669c808af496800063019d8dc920a95d9f9cc019d74f",
+                "size": 5579465
+              },
+              {
+                "goos": "windows",
+                "goarch": "amd64",
+                "url": "https://github.com/lachieh/cliproxyapi-plugins/releases/download/openinference/v0.2.0/openinference_0.2.0_windows_amd64.zip",
+                "sha256": "583e319e53a79f90bc3642214bbb8d822927e4c4a022811da64319a62dc0d773",
+                "size": 5888494
+              }
+            ]
+          }
+        },
         {
           "version": "0.1.0",
           "install": {
