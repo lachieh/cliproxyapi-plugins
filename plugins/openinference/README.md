@@ -49,6 +49,7 @@ plugins:
 | `project-name` | `cliproxyapi` | The `openinference.project.name` resource attribute, which Phoenix uses as the project. |
 | `service-name` | `cliproxyapi` | The OpenTelemetry `service.name`. |
 | `keys` | none | Names for your client API keys (`name: key`), recorded as each span's `user.id`. The keys themselves are never exported. The names the management panel shows for keys can't be reused here: the panel keeps them in your browser and never sends them to CLIProxyAPI. |
+| `skip-keys` | none | Names from `keys` whose requests are not exported, such as a service's bulk background calls that aren't agent work. |
 | `headers` | none | Extra headers for each export request. Don't put secrets here; see [Authentication](#authentication). |
 | `timeout-seconds` | `10` | Timeout for each export request. |
 | `queue-size` | `128` | Requests buffered while the collector is slow. Requests beyond this are dropped and a warning is logged. |

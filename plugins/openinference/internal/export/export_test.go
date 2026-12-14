@@ -63,3 +63,28 @@ func TestEnqueueDropsWhenCollectorStalls(t *testing.T) {
 	p.Close(ctx)
 	p.Enqueue(x) // after Close: ignored, must not panic
 }
+
+// Requests made with a key listed in skip-keys are not exported; other keys' are.
+func TestSkipKeysAreNotExported(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	cfg, err := config.Parse([]byte("endpoint: " + srv.URL + "\nkeys:\n  laptop: sk-laptop\n  memory: sk-memory\nskip-keys: [memory]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := New(cfg, func(string, string, map[string]any) {}, func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := capture.Exchange{SourceFormat: "openai", Request: []byte(`{"messages":[]}`), Response: []byte(`{}`), Outcome: "succeeded"}
+	x.CallerScope = config.CallerScope("sk-memory")
+	p.Enqueue(x)
+	x.CallerScope = config.CallerScope("sk-laptop")
+	p.Enqueue(x)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	p.Close(ctx)
+	if exported, failed, _ := p.Stats(); exported != 1 || failed != 0 {
+		t.Errorf("exported %d, failed %d; want 1 exported (the laptop request), 0 failed", exported, failed)
+	}
+}

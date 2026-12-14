@@ -34,9 +34,12 @@ type Config struct {
 	// for the headers actually sent, which include the OTEL_* environment.
 	Headers map[string]string
 	// KeyNames maps a client API key's caller scope to the name it is recorded under.
-	KeyNames  map[string]string
-	Timeout   time.Duration
-	QueueSize int
+	KeyNames map[string]string
+	// SkipScopes holds the caller scopes of the keys named in skip-keys, whose
+	// requests are not exported.
+	SkipScopes map[string]bool
+	Timeout    time.Duration
+	QueueSize  int
 }
 
 type rawConfig struct {
@@ -45,6 +48,7 @@ type rawConfig struct {
 	ServiceName    string            `yaml:"service-name"`
 	Headers        map[string]string `yaml:"headers"`
 	Keys           map[string]string `yaml:"keys"`
+	SkipKeys       []string          `yaml:"skip-keys"`
 	TimeoutSeconds *int              `yaml:"timeout-seconds"`
 	QueueSize      *int              `yaml:"queue-size"`
 }
@@ -79,6 +83,17 @@ func Parse(data []byte) (Config, error) {
 			cfg.KeyNames = make(map[string]string, len(raw.Keys))
 		}
 		cfg.KeyNames[CallerScope(key)] = name
+	}
+	for _, name := range raw.SkipKeys {
+		name = strings.TrimSpace(name)
+		key, ok := raw.Keys[name]
+		if !ok {
+			return Config{}, fmt.Errorf("skip-keys: %q is not a name in keys", name)
+		}
+		if cfg.SkipScopes == nil {
+			cfg.SkipScopes = make(map[string]bool, len(raw.SkipKeys))
+		}
+		cfg.SkipScopes[CallerScope(key)] = true
 	}
 	if raw.TimeoutSeconds != nil {
 		if *raw.TimeoutSeconds <= 0 {

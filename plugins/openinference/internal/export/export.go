@@ -41,6 +41,7 @@ const (
 type Pipeline struct {
 	log      Logger
 	keyNames map[string]string
+	skip     map[string]bool
 	tp       *sdktrace.TracerProvider
 	tracer   trace.Tracer
 	exporter *loggingExporter
@@ -102,6 +103,7 @@ func New(cfg config.Config, log Logger, getenv func(string) string) (*Pipeline, 
 	p := &Pipeline{
 		log:      log,
 		keyNames: cfg.KeyNames,
+		skip:     cfg.SkipScopes,
 		tp:       tp,
 		tracer:   tp.Tracer("github.com/lachieh/cliproxyapi-plugins/plugins/openinference"),
 		exporter: exp,
@@ -118,7 +120,7 @@ func New(cfg config.Config, log Logger, getenv func(string) string) (*Pipeline, 
 func (p *Pipeline) Enqueue(x capture.Exchange) {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	if p.closed {
+	if p.closed || p.skip[x.CallerScope] {
 		return
 	}
 	select {

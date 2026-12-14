@@ -70,6 +70,7 @@ func TestParseRejectsInvalid(t *testing.T) {
 		"queue-size: -1",
 		"headers: [1, 2]",
 		"keys:\n  laptop: \"\"",
+		"keys:\n  laptop: sk-a\nskip-keys: [desktop]",
 	} {
 		if _, err := Parse([]byte(in)); err == nil {
 			t.Errorf("%q: expected error", in)
@@ -107,5 +108,15 @@ func TestExportHeadersMergesEnvironment(t *testing.T) {
 func TestCallerScopeMatchesHost(t *testing.T) {
 	if got := CallerScope("e2e-key"); got != "bb6e8f1f33c302db02640c8728ce3c6b77229e2e5e92975329de0b9cd4f38915" {
 		t.Errorf("CallerScope = %s", got)
+	}
+}
+
+func TestParseSkipKeys(t *testing.T) {
+	cfg, err := Parse([]byte("keys:\n  laptop: sk-a\n  memory: sk-b\nskip-keys: [memory]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.SkipScopes[CallerScope("sk-b")] || cfg.SkipScopes[CallerScope("sk-a")] {
+		t.Errorf("SkipScopes = %v, want only memory's scope", cfg.SkipScopes)
 	}
 }
